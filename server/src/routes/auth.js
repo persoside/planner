@@ -74,11 +74,21 @@ router.post('/login', async (req, res) => {
 
 router.get('/me', authMiddleware, async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT id, name, email, created_at FROM users WHERE id = ?', [req.user.userId]);
+    const [rows] = await pool.query(
+      'SELECT id, name, email, created_at, total_tasks, completed_tasks, performance_rate FROM users WHERE id = ?',
+      [req.user.userId]
+    );
     if (!rows.length) {
       return res.status(404).json({ message: 'User not found.' });
     }
-    res.json(rows[0]);
+
+    const user = rows[0];
+    res.json({
+      ...user,
+      total_tasks: Number(user.total_tasks ?? 0),
+      completed_tasks: Number(user.completed_tasks ?? 0),
+      performance_rate: Number(user.performance_rate ?? 0),
+    });
   } catch (error) {
     console.error('Me error', error);
     res.status(500).json({ message: 'Could not fetch profile.' });

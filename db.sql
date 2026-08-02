@@ -6,7 +6,10 @@ CREATE TABLE users (
   name         VARCHAR(120)  NOT NULL,
   email        VARCHAR(160)  NOT NULL UNIQUE,
   password_hash CHAR(60)     NOT NULL,
-  created_at   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
+  created_at   TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
+  total_tasks INT            NOT NULL DEFAULT 0,
+  completed_tasks INT        NOT NULL DEFAULT 0,
+  performance_rate INT       NOT NULL DEFAULT 0
 );
 
 CREATE TABLE projects (

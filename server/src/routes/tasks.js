@@ -6,6 +6,27 @@ import { authMiddleware } from '../middleware/auth.js';
 const router = Router();
 router.use(authMiddleware);
 
+const refreshUserPerformance = async (userId) => {
+  const [[stats]] = await pool.query(
+    `SELECT
+       COUNT(tasks.id) AS total_tasks,
+       SUM(CASE WHEN tasks.status = 'done' THEN 1 ELSE 0 END) AS completed_tasks
+     FROM tasks
+     INNER JOIN projects ON tasks.project_id = projects.id
+     WHERE projects.user_id = ?`,
+    [userId]
+  );
+
+  const totalTasks = Number(stats?.total_tasks ?? 0);
+  const completedTasks = Number(stats?.completed_tasks ?? 0);
+  const performanceRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+  await pool.query(
+    'UPDATE users SET total_tasks = ?, completed_tasks = ?, performance_rate = ? WHERE id = ?',
+    [totalTasks, completedTasks, performanceRate, userId]
+  );
+};
+
 const mapTaskRow = (row) => ({
   id: row.id,
   projectId: row.project_id,
@@ -83,6 +104,7 @@ router.post('/', async (req, res) => {
     );
 
     const task = await getTaskById(id, req.user.userId);
+    await refreshUserPerformance(req.user.userId);
     res.status(201).json(task);
   } catch (error) {
     console.error('Tasks POST', error);
@@ -143,6 +165,7 @@ router.patch('/:taskId', async (req, res) => {
     params.push(taskId);
     await pool.query(`UPDATE tasks SET ${fields.join(', ')} WHERE id = ?`, params);
     const updated = await getTaskById(taskId, req.user.userId);
+    await refreshUserPerformance(req.user.userId);
     res.json(updated);
   } catch (error) {
     console.error('Tasks PATCH', error);
@@ -157,6 +180,7 @@ router.delete('/:taskId', async (req, res) => {
     if (!task) return res.status(404).json({ message: 'Task not found.' });
 
     await pool.query('DELETE FROM tasks WHERE id = ?', [taskId]);
+    await refreshUserPerformance(req.user.userId);
     res.status(204).send();
   } catch (error) {
     console.error('Tasks DELETE', error);
